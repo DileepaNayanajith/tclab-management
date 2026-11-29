@@ -134,7 +134,7 @@ public class AnalyticsController {
         Summary summary() {
             return new Summary(initiationBottles, initiationPlants, bottles, plants,
                 rootedBottles, rootedPlants,
-                contaminatedBottles, contaminatedPlants, rate(contaminatedBottles, bottles));
+                contaminatedBottles, contaminatedPlants, rate(contaminatedPlants, plants));
         }
     }
 
@@ -189,7 +189,7 @@ public class AnalyticsController {
             names.getOrDefault(key.technician(), key.technician()), total.initiationBottles,
             total.initiationPlants, total.bottles, total.plants, total.rootedBottles,
             total.rootedPlants, total.contaminatedBottles, total.contaminatedPlants,
-            rate(total.contaminatedBottles, total.bottles))));
+            rate(total.contaminatedPlants, total.plants))));
         rows.sort(Comparator.comparing(PeriodRow::period).reversed()
             .thenComparing(PeriodRow::technicianName, String.CASE_INSENSITIVE_ORDER));
         return new ProductionReport(options, rows, overall.summary());
@@ -217,7 +217,8 @@ public class AnalyticsController {
         };
     }
 
-    private static double rate(long contaminated, long bottles) {
-        return bottles == 0 ? 0 : Math.round(1000.0 * contaminated / bottles) / 10.0;
+    private static double rate(long contaminatedPlants, long subculturedPlants) {
+        return subculturedPlants == 0 ? 0 :
+            Math.round(1000.0 * contaminatedPlants / subculturedPlants) / 10.0;
     }
 }

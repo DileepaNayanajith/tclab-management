@@ -626,7 +626,7 @@ function AnalyticsPage() {
   function downloadProductionCsv() {
     if (!production) return;
     const escape = (value) => `"${String(value).replaceAll('"', '""')}"`;
-    const rows = [["Period", "Technician", "Initiation bottles", "Plants initiated", "Subculture bottles", "Plants subcultured", "Rooting bottles", "Plants placed in rooting", "Contaminated bottles", "Plants affected by contamination", "Contamination rate (%)"],
+    const rows = [["Period", "Technician", "Initiation bottles", "Plants initiated", "Subculture bottles", "Plants subcultured", "Rooting bottles", "Plants placed in rooting", "Contaminated bottles", "Plants affected by contamination", "Plant contamination rate (%)"],
       ...production.rows.map((row) => [row.period, row.technicianName, row.initiationBottles, row.initiationPlants, row.bottles, row.plants,
         row.rootedBottles, row.rootedPlants, row.contaminatedBottles, row.contaminatedPlants, row.contaminationRate])];
     const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(escape).join(",")).join("\n")],
@@ -649,11 +649,11 @@ function AnalyticsPage() {
     rootedBottles: { label: "Rooting bottles produced", key: "rootedBottles" },
     contaminatedBottles: { label: "Contaminated bottles", key: "contaminatedBottles" },
     contaminatedPlants: { label: "Plants affected by contamination", key: "contaminatedPlants" },
-    contaminationRate: { label: "Contamination rate", key: "contaminationRate" },
+    contaminationRate: { label: "Plant contamination rate", key: "contaminationRate" },
   };
   const selectedReportMetric = reportMetrics[reportMetric];
   const reportContext = (total) => reportMetric === "contaminationRate"
-    ? `${total.contaminatedBottles.toLocaleString()} contaminated of ${total.bottles.toLocaleString()} subculture bottles`
+    ? `${total.contaminatedPlants.toLocaleString()} affected of ${total.plants.toLocaleString()} subcultured plants`
     : reportMetric === "contaminatedPlants"
       ? `Across ${total.contaminatedBottles.toLocaleString()} contaminated subculture bottles`
     : reportMetric.startsWith("rooted")
@@ -662,7 +662,7 @@ function AnalyticsPage() {
       ? `${total.initiationBottles.toLocaleString()} initiation bottles in the selected dates`
       : `${total.bottles.toLocaleString()} subculture bottles in the selected dates`;
   const formatReportMetric = (total) => reportMetric === "contaminationRate"
-    ? `${total.bottles ? (100 * total.contaminatedBottles / total.bottles).toFixed(1) : "0.0"}%`
+    ? `${total.plants ? (100 * total.contaminatedPlants / total.plants).toFixed(1) : "0.0"}%`
     : total[selectedReportMetric.key].toLocaleString();
   const staffTotals = new Map();
   (production?.rows || []).forEach((row) => {
@@ -732,11 +732,11 @@ function AnalyticsPage() {
             {recentPeriods.map((period) => <div className="staff-metric-row report-period-row" key={period.period}><span><b>{period.period}</b></span><strong>{formatReportMetric(period)}</strong></div>)}
             {!recentPeriods.length && <p className="muted">No periods match these filters.</p>}
           </div>
-          {reportMetric === "contaminationRate" && <p className="report-definition">Contamination rate = bottles made in the selected period that were later discarded for contamination ÷ all subculture bottles made in that period. Plant-death and other non-contamination discards are excluded.</p>}
+          {reportMetric === "contaminationRate" && <p className="report-definition">Plant contamination rate = plants in subculture bottles later discarded for contamination ÷ all plants subcultured in the selected period. Results are attributed to each bottle's production date and technician. Plant-death and other non-contamination discards are excluded.</p>}
           {reportMetric === "contaminatedPlants" && <p className="report-definition">Plants affected by contamination are counted from subculture bottle discard records, attributed to the technician and date when each bottle was produced. Plant-death and other non-contamination discards are excluded.</p>}
           {(reportMetric === "rootedPlants" || reportMetric === "rootedBottles") && <p className="report-definition">Rooting production is counted when a staff member registers a subculture bottle as Rooting. It is historical output, including bottles later used, discarded, or sold.</p>}
           <details className="report-details"><summary>View detailed period table <span>{production.rows.length} rows</span></summary>
-            <div className="table-wrap report-table"><table><thead><tr><th>Period</th><th>Technician</th><th>Initiation bottles</th><th>Plants initiated</th><th>Subculture bottles</th><th>Plants subcultured</th><th>Rooting bottles</th><th>Plants placed in rooting</th><th>Contaminated bottles</th><th>Plants affected by contamination</th><th>Rate</th></tr></thead><tbody>{production.rows.map((row) => <tr key={`${row.period}-${row.technician}`}><td>{row.period}</td><td>{row.technicianName}</td><td>{row.initiationBottles}</td><td><b>{row.initiationPlants}</b></td><td>{row.bottles}</td><td><b>{row.plants}</b></td><td>{row.rootedBottles}</td><td><b>{row.rootedPlants}</b></td><td>{row.contaminatedBottles}</td><td><b>{row.contaminatedPlants}</b></td><td><b>{row.contaminationRate.toFixed(1)}%</b></td></tr>)}{!production.rows.length && <tr><td colSpan="11" className="empty">No initiation or subculture bottles match these filters.</td></tr>}</tbody></table></div>
+            <div className="table-wrap report-table"><table><thead><tr><th>Period</th><th>Technician</th><th>Initiation bottles</th><th>Plants initiated</th><th>Subculture bottles</th><th>Plants subcultured</th><th>Rooting bottles</th><th>Plants placed in rooting</th><th>Contaminated bottles</th><th>Plants affected by contamination</th><th>Plant contamination rate</th></tr></thead><tbody>{production.rows.map((row) => <tr key={`${row.period}-${row.technician}`}><td>{row.period}</td><td>{row.technicianName}</td><td>{row.initiationBottles}</td><td><b>{row.initiationPlants}</b></td><td>{row.bottles}</td><td><b>{row.plants}</b></td><td>{row.rootedBottles}</td><td><b>{row.rootedPlants}</b></td><td>{row.contaminatedBottles}</td><td><b>{row.contaminatedPlants}</b></td><td><b>{row.contaminationRate.toFixed(1)}%</b></td></tr>)}{!production.rows.length && <tr><td colSpan="11" className="empty">No initiation or subculture bottles match these filters.</td></tr>}</tbody></table></div>
           </details>
         </>}
       </section>
