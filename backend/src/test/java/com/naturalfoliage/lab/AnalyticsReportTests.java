@@ -141,12 +141,17 @@ class AnalyticsReportTests {
         var initiated = initiation(parent, medium, LocalDate.parse("2026-10-17"), 7);
         initiated.setTechnician(technician);
         mothers.save(initiated);
+        var contaminatedInitiation = initiation(parent, medium, LocalDate.parse("2026-10-17"), 2);
+        contaminatedInitiation.setTechnician(technician);
+        mothers.save(contaminatedInitiation);
         String initiationOnlyTechnician = "initiation-" + UUID.randomUUID();
         var initiationOnly = initiation(parent, medium, LocalDate.parse("2026-10-17"), 5);
         initiationOnly.setTechnician(initiationOnlyTechnician);
         mothers.save(initiationOnly);
         discard(first, "Bacterial contamination", LocalDate.parse("2026-10-19"));
         discard(second, "Plant dead", LocalDate.parse("2026-10-19"));
+        discard(contaminatedInitiation, "Fungal contamination", LocalDate.parse("2026-10-19"));
+        discard(initiationOnly, "Fungal contamination", LocalDate.parse("2026-10-19"));
 
         var analyst = user("analyst").authorities(new SimpleGrantedAuthority("ROLE_TECHNICIAN"),
             new SimpleGrantedAuthority("ACCESS_ANALYTICS"));
@@ -158,16 +163,16 @@ class AnalyticsReportTests {
             .andExpect(jsonPath("$.summary.plants").value(10))
             .andExpect(jsonPath("$.summary.rootedBottles").value(1))
             .andExpect(jsonPath("$.summary.rootedPlants").value(4))
-            .andExpect(jsonPath("$.summary.initiationBottles").value(1))
-            .andExpect(jsonPath("$.summary.initiationPlants").value(7))
-            .andExpect(jsonPath("$.summary.contaminatedBottles").value(1))
-            .andExpect(jsonPath("$.summary.contaminatedPlants").value(4))
-            .andExpect(jsonPath("$.summary.contaminationRate").value(40.0))
+            .andExpect(jsonPath("$.summary.initiationBottles").value(2))
+            .andExpect(jsonPath("$.summary.initiationPlants").value(9))
+            .andExpect(jsonPath("$.summary.contaminatedBottles").value(2))
+            .andExpect(jsonPath("$.summary.contaminatedPlants").value(6))
+            .andExpect(jsonPath("$.summary.contaminationRate").value(31.6))
             .andExpect(jsonPath("$.rows[0].period").value("2026-10-17"))
-            .andExpect(jsonPath("$.rows[0].initiationPlants").value(7))
+            .andExpect(jsonPath("$.rows[0].initiationPlants").value(9))
             .andExpect(jsonPath("$.rows[0].rootedPlants").value(4))
-            .andExpect(jsonPath("$.rows[0].contaminatedPlants").value(4))
-            .andExpect(jsonPath("$.rows[0].contaminationRate").value(40.0));
+            .andExpect(jsonPath("$.rows[0].contaminatedPlants").value(6))
+            .andExpect(jsonPath("$.rows[0].contaminationRate").value(31.6));
         mvc.perform(get("/api/analytics/production").with(analyst)
                 .param("technician", initiationOnlyTechnician).param("interval", "day")
                 .param("from", "2026-10-17").param("to", "2026-10-17"))
@@ -176,8 +181,9 @@ class AnalyticsReportTests {
             .andExpect(jsonPath("$.summary.initiationPlants").value(5))
             .andExpect(jsonPath("$.summary.bottles").value(0))
             .andExpect(jsonPath("$.summary.rootedPlants").value(0))
-            .andExpect(jsonPath("$.summary.contaminatedPlants").value(0))
-            .andExpect(jsonPath("$.summary.contaminationRate").value(0.0))
+            .andExpect(jsonPath("$.summary.contaminatedBottles").value(1))
+            .andExpect(jsonPath("$.summary.contaminatedPlants").value(5))
+            .andExpect(jsonPath("$.summary.contaminationRate").value(100.0))
             .andExpect(jsonPath("$.rows[0].technician").value(initiationOnlyTechnician));
         mvc.perform(get("/api/analytics/production").with(analyst)
                 .param("technician", technician).param("interval", "week"))
@@ -186,9 +192,9 @@ class AnalyticsReportTests {
             .andExpect(jsonPath("$.summary.plants").value(13))
             .andExpect(jsonPath("$.summary.rootedBottles").value(2))
             .andExpect(jsonPath("$.summary.rootedPlants").value(7))
-            .andExpect(jsonPath("$.summary.initiationBottles").value(1))
-            .andExpect(jsonPath("$.summary.contaminatedPlants").value(4))
-            .andExpect(jsonPath("$.summary.contaminationRate").value(30.8));
+            .andExpect(jsonPath("$.summary.initiationBottles").value(2))
+            .andExpect(jsonPath("$.summary.contaminatedPlants").value(6))
+            .andExpect(jsonPath("$.summary.contaminationRate").value(27.3));
         mvc.perform(get("/api/analytics/production").with(analyst)
                 .param("technician", technician).param("interval", "month"))
             .andExpect(status().isOk())
@@ -209,6 +215,15 @@ class AnalyticsReportTests {
     }
 
     private void discard(Subculture bottle, String reason, LocalDate date) {
+        var record = new DiscardRecord();
+        record.setBarcode(bottle.getBarcode());
+        record.setReason(reason);
+        record.setPlantCount(bottle.getPlantCount());
+        record.setDiscardedDate(date);
+        discards.save(record);
+    }
+
+    private void discard(MotherBottle bottle, String reason, LocalDate date) {
         var record = new DiscardRecord();
         record.setBarcode(bottle.getBarcode());
         record.setReason(reason);
