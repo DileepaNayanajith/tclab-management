@@ -5,6 +5,7 @@ import com.naturalfoliage.lab.model.BottleStatus;
 import com.naturalfoliage.lab.model.DiscardRecord;
 import com.naturalfoliage.lab.model.MotherBottle;
 import com.naturalfoliage.lab.model.Plant;
+import com.naturalfoliage.lab.model.Subculture;
 import com.naturalfoliage.lab.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
@@ -78,6 +81,83 @@ class WorkflowCalculationTests {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(StreamSupport.stream(json.readTree(response).get("availablePlants").spliterator(), false)
             .noneMatch(row -> savedPlant.getCode().equals(row.get("plantCode").asText()))).isTrue();
+    }
+
+    @Test
+    @Transactional
+    void overdueBottlesIncludeInitiationAndMultiplyButExcludeRootingUsedAndBoundaryBottles() throws Exception {
+        var plant = new Plant();
+        plant.setCode("OVERDUE-" + UUID.randomUUID().toString().substring(0, 8));
+        plant.setName("Overdue dashboard test");
+        var savedPlant = plants.save(plant);
+        var mediaItem = media.findAll().getFirst();
+        var parent = new MotherBottle();
+        parent.setBarcode("OVERDUE-PARENT-" + UUID.randomUUID());
+        parent.setPlant(savedPlant);
+        parent.setMedia(mediaItem);
+        parent.setPlantCount(5);
+        parent.setTechnician("admin");
+        parent = mothers.save(parent);
+
+        var overdueInitiation = new MotherBottle();
+        overdueInitiation.setBarcode("OVERDUE-INITIATION-" + UUID.randomUUID());
+        overdueInitiation.setPlant(savedPlant);
+        overdueInitiation.setMedia(mediaItem);
+        overdueInitiation.setPlantCount(4);
+        overdueInitiation.setTechnician("admin");
+        overdueInitiation.setCreatedDate(LocalDate.now().minusWeeks(6).minusDays(1));
+        mothers.save(overdueInitiation);
+
+        var overdue = new Subculture();
+        overdue.setBarcode("OVERDUE-ACTIVE-" + UUID.randomUUID());
+        overdue.setParent(parent);
+        overdue.setMedia(mediaItem);
+        overdue.setPlantCount(5);
+        overdue.setTechnician("admin");
+        overdue.setCreatedDate(LocalDate.now().minusWeeks(6).minusDays(1));
+        subcultures.save(overdue);
+
+        var boundary = new Subculture();
+        boundary.setBarcode("OVERDUE-BOUNDARY-" + UUID.randomUUID());
+        boundary.setParent(parent);
+        boundary.setMedia(mediaItem);
+        boundary.setPlantCount(3);
+        boundary.setTechnician("admin");
+        boundary.setCreatedDate(LocalDate.now().minusWeeks(6));
+        subcultures.save(boundary);
+
+        var used = new Subculture();
+        used.setBarcode("OVERDUE-USED-" + UUID.randomUUID());
+        used.setParent(parent);
+        used.setMedia(mediaItem);
+        used.setPlantCount(2);
+        used.setTechnician("admin");
+        used.setCreatedDate(LocalDate.now().minusWeeks(8));
+        used.setStatus(BottleStatus.USED);
+        subcultures.save(used);
+
+        var rooting = new Subculture();
+        rooting.setBarcode("OVERDUE-ROOTING-" + UUID.randomUUID());
+        rooting.setParent(parent);
+        rooting.setMedia(mediaItem);
+        rooting.setPlantCount(2);
+        rooting.setTechnician("admin");
+        rooting.setCreatedDate(LocalDate.now().minusWeeks(8));
+        rooting.setRooting(true);
+        subcultures.save(rooting);
+
+        var response = mvc.perform(get("/api/dashboard/details").with(httpBasic("admin", "ChangeMe123!")))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var matching = StreamSupport.stream(json.readTree(response).get("oldCultures").spliterator(), false)
+            .filter(row -> savedPlant.getCode().equals(row.get("plantCode").asText())).toList();
+        assertThat(matching).hasSize(2);
+        var initiationRow = matching.stream().filter(row -> "Initiation".equals(row.get("stage").asText()))
+            .findFirst().orElseThrow();
+        assertThat(initiationRow.get("barcodes").get(0).asText()).isEqualTo(overdueInitiation.getBarcode());
+        var multiplyRow = matching.stream().filter(row -> "Multiply".equals(row.get("stage").asText()))
+            .findFirst().orElseThrow();
+        assertThat(multiplyRow.get("bottles").asInt()).isEqualTo(1);
+        assertThat(multiplyRow.get("barcodes").get(0).asText()).isEqualTo(overdue.getBarcode());
     }
 
     @Test

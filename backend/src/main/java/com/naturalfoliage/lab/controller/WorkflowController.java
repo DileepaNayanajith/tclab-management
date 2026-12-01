@@ -85,7 +85,7 @@ public class WorkflowController {
             .map(item -> new DashboardMediaStock(item.getId(), item.getCode(), item.getAvailableBottles()))
             .sorted(Comparator.comparing(DashboardMediaStock::code)).toList();
     }
-    public record OldCulture(int subcultureWeek, String plantCode, String variety,
+    public record OldCulture(String stage, int subcultureWeek, String plantCode, String variety,
         int bottles, int totalPlants, long ageWeeks, List<String> barcodes) {}
     public record DashboardDetails(List<AvailablePlant> availablePlants, List<OldCulture> oldCultures) {}
 
@@ -122,20 +122,34 @@ public class WorkflowController {
             .sorted(Comparator.comparing(AvailablePlant::plantCode))
             .toList();
 
-        record OldKey(int week, String code, String variety, long age) {}
-        var oldGroups = new LinkedHashMap<OldKey, List<Subculture>>();
+        record OldKey(String stage, int week, String code, String variety, long age) {}
+        record OldBottle(String barcode, int plantCount) {}
+        var oldGroups = new LinkedHashMap<OldKey, List<OldBottle>>();
+        var today = LocalDate.now();
+        var overdueBefore = today.minusWeeks(6);
+        for (var mother : mothers.findAll()) {
+            if (mother.getStatus() != BottleStatus.ACTIVE || discardedBarcodes.contains(mother.getBarcode()) ||
+                mother.getCreatedDate() == null || !mother.getCreatedDate().isBefore(overdueBefore)) continue;
+            long age = ChronoUnit.WEEKS.between(mother.getCreatedDate(), today);
+            var plant = mother.getPlant();
+            var key = new OldKey("Initiation", mother.getCultureWeek(), plant.getCode(), displayName(plant), age);
+            oldGroups.computeIfAbsent(key, ignored -> new ArrayList<>())
+                .add(new OldBottle(mother.getBarcode(), mother.getPlantCount()));
+        }
         for (var culture : active) {
-            long age = ChronoUnit.WEEKS.between(culture.getCreatedDate(), LocalDate.now());
-            if (age <= 6) continue;
+            if (culture.isRooting() || culture.getCreatedDate() == null ||
+                !culture.getCreatedDate().isBefore(overdueBefore)) continue;
+            long age = ChronoUnit.WEEKS.between(culture.getCreatedDate(), today);
             var plant = culture.getParent().getPlant();
-            var key = new OldKey(culture.getSubcultureWeek(), plant.getCode(), displayName(plant), age);
-            oldGroups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(culture);
+            var key = new OldKey("Multiply", culture.getSubcultureWeek(), plant.getCode(), displayName(plant), age);
+            oldGroups.computeIfAbsent(key, ignored -> new ArrayList<>())
+                .add(new OldBottle(culture.getBarcode(), culture.getPlantCount()));
         }
         var oldCultures = oldGroups.entrySet().stream()
-            .map(entry -> new OldCulture(entry.getKey().week(), entry.getKey().code(),
+            .map(entry -> new OldCulture(entry.getKey().stage(), entry.getKey().week(), entry.getKey().code(),
                 entry.getKey().variety(), entry.getValue().size(),
-                entry.getValue().stream().mapToInt(Subculture::getPlantCount).sum(), entry.getKey().age(),
-                entry.getValue().stream().map(Subculture::getBarcode).sorted().toList()))
+                entry.getValue().stream().mapToInt(OldBottle::plantCount).sum(), entry.getKey().age(),
+                entry.getValue().stream().map(OldBottle::barcode).sorted().toList()))
             .sorted(Comparator.comparingLong(OldCulture::ageWeeks).reversed())
             .toList();
         return new DashboardDetails(available, oldCultures);

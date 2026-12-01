@@ -305,7 +305,7 @@ function OperationalTables({ details }) {
         <div className="table-heading">
           <div>
             <p className="eyebrow warning">ATTENTION REQUIRED</p>
-            <h2>Subculture bottles older than 6 weeks</h2>
+            <h2>Initiation &amp; multiply bottles older than 6 weeks</h2>
           </div>
           <span className="count-pill warning">
             {details.oldCultures.length} groups
@@ -314,6 +314,7 @@ function OperationalTables({ details }) {
         <div className="dashboard-table-scroll"><table>
           <thead>
             <tr>
+              <th>Stage</th>
               <th>Week</th>
               <th>Code</th>
               <th>Variety</th>
@@ -324,9 +325,10 @@ function OperationalTables({ details }) {
           </thead>
           <tbody>
             {details.oldCultures.map((row, index) => {
-              const groupKey = `${row.plantCode}-${row.subcultureWeek}-${row.ageWeeks}-${index}`;
+              const groupKey = `${row.stage}-${row.plantCode}-${row.subcultureWeek}-${row.ageWeeks}-${index}`;
               const expanded = expandedOldGroups.includes(groupKey);
               return <React.Fragment key={groupKey}><tr>
+                <td>{row.stage}</td>
                 <td>{row.subcultureWeek || "—"}</td>
                 <td>
                   <b>{row.plantCode}</b>
@@ -337,12 +339,12 @@ function OperationalTables({ details }) {
                 <td>
                   <span className="age-alert">{row.ageWeeks} weeks</span>
                 </td>
-              </tr>{expanded && <tr className="barcode-detail-row"><td colSpan="6"><b>Bottles to subculture</b><div className="overdue-barcode-list">{(row.barcodes || []).map((barcode) => <code key={barcode}>{barcode}</code>)}</div></td></tr>}</React.Fragment>;
+              </tr>{expanded && <tr className="barcode-detail-row"><td colSpan="7"><b>Bottles to subculture</b><div className="overdue-barcode-list">{(row.barcodes || []).map((barcode) => <code key={barcode}>{barcode}</code>)}</div></td></tr>}</React.Fragment>;
             })}
             {!details.oldCultures.length && (
               <tr>
-                <td colSpan="6" className="empty healthy">
-                  No overdue subculture bottles.
+                <td colSpan="7" className="empty healthy">
+                  No overdue initiation or multiply bottles.
                 </td>
               </tr>
             )}
@@ -504,7 +506,7 @@ function AnalyticsPage() {
     [production, setProduction] = useState(null),
     [interval, setInterval] = useState("day"),
     [technician, setTechnician] = useState(""),
-    [reportMetric, setReportMetric] = useState("plants"),
+    [reportMetric, setReportMetric] = useState("multiplyPlants"),
     [fromDate, setFromDate] = useState(""),
     [toDate, setToDate] = useState(""),
     [productionError, setProductionError] = useState(""),
@@ -626,14 +628,14 @@ function AnalyticsPage() {
   function downloadProductionCsv() {
     if (!production) return;
     const escape = (value) => `"${String(value).replaceAll('"', '""')}"`;
-    const rows = [["Period", "Technician", "Initiation bottles", "Plants initiated", "Subculture bottles", "Plants subcultured", "Rooting bottles", "Plants placed in rooting", "Contaminated culture bottles", "Plants affected by contamination", "Overall plant contamination rate (%)"],
-      ...production.rows.map((row) => [row.period, row.technicianName, row.initiationBottles, row.initiationPlants, row.bottles, row.plants,
+    const rows = [["Period", "Technician", "Initiation bottles", "Plants initiated", "Multiply bottles", "Multiply plants", "Rooting bottles", "Rooting plants", "Contaminated culture bottles", "Plants affected by contamination", "Overall plant contamination rate (%)"],
+      ...production.rows.map((row) => [row.period, row.technicianName, row.initiationBottles, row.initiationPlants, row.bottles - row.rootedBottles, row.plants - row.rootedPlants,
         row.rootedBottles, row.rootedPlants, row.contaminatedBottles, row.contaminatedPlants, row.contaminationRate])];
     const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(escape).join(",")).join("\n")],
       { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `subculture-report-${interval}.csv`;
+    link.download = `production-report-${interval}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -643,9 +645,9 @@ function AnalyticsPage() {
   const reportMetrics = {
     initiationPlants: { label: "Plants initiated", key: "initiationPlants" },
     initiationBottles: { label: "Initiation bottles", key: "initiationBottles" },
-    plants: { label: "Plants subcultured", key: "plants" },
-    bottles: { label: "Subculture bottles", key: "bottles" },
-    rootedPlants: { label: "Plants placed in rooting", key: "rootedPlants" },
+    multiplyPlants: { label: "Multiply plants", key: "multiplyPlants" },
+    multiplyBottles: { label: "Multiply bottles", key: "multiplyBottles" },
+    rootedPlants: { label: "Rooting plants", key: "rootedPlants" },
     rootedBottles: { label: "Rooting bottles produced", key: "rootedBottles" },
     contaminatedBottles: { label: "Contaminated culture bottles", key: "contaminatedBottles" },
     contaminatedPlants: { label: "Plants affected by contamination", key: "contaminatedPlants" },
@@ -653,17 +655,24 @@ function AnalyticsPage() {
   };
   const selectedReportMetric = reportMetrics[reportMetric];
   const reportContext = (total) => reportMetric === "contaminationRate"
-    ? `${total.contaminatedPlants.toLocaleString()} affected of ${(total.initiationPlants + total.plants).toLocaleString()} initiated and subcultured plants`
+    ? `${total.contaminatedPlants.toLocaleString()} affected of ${(total.initiationPlants + total.plants).toLocaleString()} initiation, multiply and rooting plants`
     : reportMetric === "contaminatedPlants"
       ? `Across ${total.contaminatedBottles.toLocaleString()} contaminated initiation and subculture bottles`
+    : reportMetric === "contaminatedBottles"
+      ? `${total.contaminatedPlants.toLocaleString()} plants affected in the selected dates`
     : reportMetric.startsWith("rooted")
       ? `${total.rootedBottles.toLocaleString()} rooting bottles made in the selected dates`
     : reportMetric.startsWith("initiation")
       ? `${total.initiationBottles.toLocaleString()} initiation bottles in the selected dates`
-      : `${total.bottles.toLocaleString()} subculture bottles in the selected dates`;
+      : `${(total.bottles - total.rootedBottles).toLocaleString()} multiply bottles in the selected dates`;
+  const reportValue = (total) => reportMetric === "multiplyPlants"
+    ? total.plants - total.rootedPlants
+    : reportMetric === "multiplyBottles"
+      ? total.bottles - total.rootedBottles
+      : total[selectedReportMetric.key];
   const formatReportMetric = (total) => reportMetric === "contaminationRate"
     ? `${total.initiationPlants + total.plants ? (100 * total.contaminatedPlants / (total.initiationPlants + total.plants)).toFixed(1) : "0.0"}%`
-    : total[selectedReportMetric.key].toLocaleString();
+    : reportValue(total).toLocaleString();
   const staffTotals = new Map();
   (production?.rows || []).forEach((row) => {
     const total = staffTotals.get(row.technician) || {
@@ -732,11 +741,11 @@ function AnalyticsPage() {
             {recentPeriods.map((period) => <div className="staff-metric-row report-period-row" key={period.period}><span><b>{period.period}</b></span><strong>{formatReportMetric(period)}</strong></div>)}
             {!recentPeriods.length && <p className="muted">No periods match these filters.</p>}
           </div>
-          {reportMetric === "contaminationRate" && <p className="report-definition">Overall plant contamination rate = plants in initiation or subculture bottles later discarded for contamination ÷ plants initiated plus plants subcultured in the selected period. Rooting bottles are included within subculture and counted once. Results use each bottle's production date and technician. Plant-death and other non-contamination discards are excluded.</p>}
+          {reportMetric === "contaminationRate" && <p className="report-definition">Overall plant contamination rate = plants in initiation, multiply or rooting bottles later discarded for contamination ÷ plants initiated plus multiply and rooting plants in the selected period. Each bottle is counted once. Results use each bottle's production date and technician. Plant-death and other non-contamination discards are excluded.</p>}
           {reportMetric === "contaminatedPlants" && <p className="report-definition">Plants affected by contamination are counted from initiation and subculture bottle discard records, including rooting bottles. Results use each bottle's production date and technician. Plant-death and other non-contamination discards are excluded.</p>}
           {(reportMetric === "rootedPlants" || reportMetric === "rootedBottles") && <p className="report-definition">Rooting production is counted when a staff member registers a subculture bottle as Rooting. It is historical output, including bottles later used, discarded, or sold.</p>}
           <details className="report-details"><summary>View detailed period table <span>{production.rows.length} rows</span></summary>
-            <div className="table-wrap report-table"><table><thead><tr><th>Period</th><th>Technician</th><th>Initiation bottles</th><th>Plants initiated</th><th>Subculture bottles</th><th>Plants subcultured</th><th>Rooting bottles</th><th>Plants placed in rooting</th><th>Contaminated culture bottles</th><th>Plants affected by contamination</th><th>Overall plant contamination rate</th></tr></thead><tbody>{production.rows.map((row) => <tr key={`${row.period}-${row.technician}`}><td>{row.period}</td><td>{row.technicianName}</td><td>{row.initiationBottles}</td><td><b>{row.initiationPlants}</b></td><td>{row.bottles}</td><td><b>{row.plants}</b></td><td>{row.rootedBottles}</td><td><b>{row.rootedPlants}</b></td><td>{row.contaminatedBottles}</td><td><b>{row.contaminatedPlants}</b></td><td><b>{row.contaminationRate.toFixed(1)}%</b></td></tr>)}{!production.rows.length && <tr><td colSpan="11" className="empty">No initiation or subculture bottles match these filters.</td></tr>}</tbody></table></div>
+            <div className="table-wrap report-table"><table><thead><tr><th>Period</th><th>Technician</th><th>Initiation bottles</th><th>Plants initiated</th><th>Multiply bottles</th><th>Multiply plants</th><th>Rooting bottles</th><th>Rooting plants</th><th>Contaminated culture bottles</th><th>Plants affected by contamination</th><th>Overall plant contamination rate</th></tr></thead><tbody>{production.rows.map((row) => <tr key={`${row.period}-${row.technician}`}><td>{row.period}</td><td>{row.technicianName}</td><td>{row.initiationBottles}</td><td><b>{row.initiationPlants}</b></td><td>{row.bottles - row.rootedBottles}</td><td><b>{row.plants - row.rootedPlants}</b></td><td>{row.rootedBottles}</td><td><b>{row.rootedPlants}</b></td><td>{row.contaminatedBottles}</td><td><b>{row.contaminatedPlants}</b></td><td><b>{row.contaminationRate.toFixed(1)}%</b></td></tr>)}{!production.rows.length && <tr><td colSpan="11" className="empty">No initiation or subculture bottles match these filters.</td></tr>}</tbody></table></div>
           </details>
         </>}
       </section>
