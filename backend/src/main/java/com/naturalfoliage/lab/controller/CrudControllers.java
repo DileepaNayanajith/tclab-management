@@ -243,6 +243,7 @@ class SubcultureController {
         int sequence = nextSequence(barcodePrefix);
         for (var line : input.lines()) for (int bottle = 0; bottle < line.bottleCount(); bottle++) {
             var culture = new Subculture(); culture.setBarcode("%s-%03d".formatted(barcodePrefix, sequence++)); culture.setParent(parent);
+            culture.setSourceBarcode(scannedSubculture.map(Subculture::getBarcode).orElse(parent.getBarcode()));
             culture.setMedia(selectedMedia); culture.setPlantCount(line.plantsPerBottle()); culture.setCycle(cycle); culture.setSubcultureWeek(week);
             culture.setRooting("ROOTING".equals(line.cultureType())); culture.setLaminaFlow(input.laminaFlow().trim()); culture.setOrigin("Subculture"); culture.setTechnician(technician);
             created.add(repository.save(culture));

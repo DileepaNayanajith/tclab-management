@@ -9,6 +9,8 @@ public class Subculture {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @NotBlank @Column(nullable = false, unique = true) private String barcode;
     @ManyToOne(optional = false) private MotherBottle parent;
+    // The exact bottle scanned to produce this culture. Older rows may not have this link.
+    private String sourceBarcode;
     @ManyToOne(optional = false) private MediaComposition media;
     @Min(0) private int plantCount;
     private int cycle;
@@ -24,6 +26,8 @@ public class Subculture {
     public void setBarcode(String barcode) { this.barcode = barcode; }
     public MotherBottle getParent() { return parent; }
     public void setParent(MotherBottle parent) { this.parent = parent; }
+    public String getSourceBarcode() { return sourceBarcode; }
+    public void setSourceBarcode(String sourceBarcode) { this.sourceBarcode = sourceBarcode; }
     public MediaComposition getMedia() { return media; }
     public void setMedia(MediaComposition media) { this.media = media; }
     public int getPlantCount() { return plantCount; }
