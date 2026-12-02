@@ -15,6 +15,7 @@ import {
   BadgeDollarSign,
   ShoppingCart,
   BarChart3,
+  ScanLine,
   Pencil,
   Menu,
   X,
@@ -27,6 +28,8 @@ import labAislePortrait1080 from "./assets/lab-aisle-portrait-1080.webp";
 import "./styles.css";
 import "./staff.css";
 import "./dashboard.css";
+import TraceabilityPage from "./TraceabilityPage.jsx";
+import "./traceability.css";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
@@ -34,6 +37,7 @@ const api = axios.create({
 const nav = [
   ["Dashboard", LayoutDashboard],
   ["Analytics", BarChart3],
+  ["Traceability", ScanLine],
   ["Plants", Sprout],
   ["Media Compositions", FlaskConical],
   ["Media Bottles", PackageOpen],
@@ -48,6 +52,7 @@ const nav = [
 const accessOptions = [
   ["Dashboard", "ACCESS_DASHBOARD"],
   ["Analytics", "ACCESS_ANALYTICS"],
+  ["Traceability", "ACCESS_TRACEABILITY"],
   ["Plants", "ACCESS_PLANTS"],
   ["Media Bottles", "ACCESS_MEDIA"],
   ["Plant Initiation", "ACCESS_MOTHER_BOTTLES"],
@@ -3441,6 +3446,8 @@ function App() {
       <Dashboard user={user} />
     ) : activePage === "Analytics" ? (
       <AnalyticsPage />
+    ) : activePage === "Traceability" ? (
+      <TraceabilityPage api={api} />
     ) : activePage === "Staff" ? (
       <StaffPage />
     ) : activePage === "Media Compositions" ? (
