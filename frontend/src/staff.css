@@ -558,6 +558,7 @@ select {
 .initiation-print-dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .initiation-label-library { display: none; }
 .initiation-print-label {
+  position: relative;
   width: 30mm;
   height: 10mm;
   padding: 0.35mm 0.6mm;
@@ -568,21 +569,18 @@ select {
   height: 6.2mm;
   margin: 0 auto;
 }
-.barcode-label-caption {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.35mm;
-  margin-top: 0.2mm;
-  font: 700 4.5pt/1 monospace;
-  letter-spacing: -0.15pt;
+.barcode-label-name,
+.barcode-label-media {
+  position: absolute;
+  left: 0.6mm;
+  right: 0.6mm;
+  display: block;
+  overflow: hidden;
+  margin: 0;
   white-space: nowrap;
 }
-.barcode-label-caption strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: clip;
-}
-.barcode-label-caption span { flex: none; }
+.barcode-label-name { top: 6.55mm; font: 700 5pt/1 monospace; letter-spacing: -0.15pt; }
+.barcode-label-media { top: 8.3mm; font: 700 4pt/1 monospace; letter-spacing: -0.15pt; }
 @media (max-width: 800px) {
   .scan-row,
   .subculture-meta,
