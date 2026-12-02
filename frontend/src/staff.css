@@ -568,14 +568,21 @@ select {
   height: 6.2mm;
   margin: 0 auto;
 }
-.initiation-print-label strong {
-  overflow: hidden;
-  margin: 0.2mm 0 0;
-  font-size: 5pt;
-  line-height: 1;
+.barcode-label-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35mm;
+  margin-top: 0.2mm;
+  font: 700 4.5pt/1 monospace;
   letter-spacing: -0.15pt;
   white-space: nowrap;
 }
+.barcode-label-caption strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.barcode-label-caption span { flex: none; }
 @media (max-width: 800px) {
   .scan-row,
   .subculture-meta,

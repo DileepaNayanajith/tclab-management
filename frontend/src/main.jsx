@@ -1575,7 +1575,10 @@ function BottleBarcodeLabel({ item }) {
         margin={0}
         displayValue={false}
       />
-      <strong>{item.barcode}</strong>
+      <div className="barcode-label-caption">
+        <strong>{item.barcode}</strong>
+        <span>M: {item.media.code}</span>
+      </div>
     </div>
   );
 }
@@ -1592,7 +1595,10 @@ function InitiationBarcodeLabel({ item }) {
         margin={0}
         displayValue={false}
       />
-      <strong>{item.barcode}</strong>
+      <div className="barcode-label-caption">
+        <strong>{item.barcode}</strong>
+        <span>M: {item.media.code}</span>
+      </div>
     </div>
   );
 }
@@ -1749,7 +1755,9 @@ function SubculturePage({ user, sessionLaminaFlow }) {
       .initiation-print-label { width: 30mm; height: 10mm; padding: .35mm .6mm; overflow: hidden; text-align: center; transform: translateX(10mm) rotate(90deg); transform-origin: top left; break-inside: avoid; page-break-inside: avoid; page-break-after: always; }
       .initiation-print-label:last-child { page-break-after: auto; }
       .initiation-print-label svg { display: block; width: 28.8mm; max-width: 28.8mm; height: 6.2mm; margin: 0 auto; }
-      .initiation-print-label strong { display: block; overflow: hidden; margin: .2mm 0 0; font: 700 5pt/1 monospace; letter-spacing: -.15pt; white-space: nowrap; }
+      .barcode-label-caption { display: flex; justify-content: space-between; gap: .35mm; margin-top: .2mm; font: 700 4.5pt/1 monospace; letter-spacing: -.15pt; white-space: nowrap; }
+      .barcode-label-caption strong { min-width: 0; overflow: hidden; text-overflow: clip; }
+      .barcode-label-caption span { flex: none; }
     </style></head><body>${labels.join("")}</body></html>`);
     printDocument.close();
     frame.contentWindow.focus();
@@ -2617,7 +2625,9 @@ function WorkflowPage({ type, user }) {
       .initiation-print-label { width: 30mm; height: 10mm; padding: .35mm .6mm; overflow: hidden; text-align: center; transform: translateX(10mm) rotate(90deg); transform-origin: top left; break-inside: avoid; page-break-inside: avoid; page-break-after: always; }
       .initiation-print-label:last-child { page-break-after: auto; }
       .initiation-print-label svg { display: block; width: 28.8mm; max-width: 28.8mm; height: 6.2mm; margin: 0 auto; }
-      .initiation-print-label strong { display: block; overflow: hidden; margin: .2mm 0 0; font: 700 5pt/1 monospace; letter-spacing: -.15pt; white-space: nowrap; }
+      .barcode-label-caption { display: flex; justify-content: space-between; gap: .35mm; margin-top: .2mm; font: 700 4.5pt/1 monospace; letter-spacing: -.15pt; white-space: nowrap; }
+      .barcode-label-caption strong { min-width: 0; overflow: hidden; text-overflow: clip; }
+      .barcode-label-caption span { flex: none; }
     </style></head><body>${labels.join("")}</body></html>`);
     printDocument.close();
     frame.contentWindow.focus();
