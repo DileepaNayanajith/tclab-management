@@ -10,7 +10,7 @@ public class Subculture {
     @NotBlank @Column(nullable = false, unique = true) private String barcode;
     @ManyToOne(optional = false) private MotherBottle parent;
     @ManyToOne(optional = false) private MediaComposition media;
-    @Min(1) private int plantCount;
+    @Min(0) private int plantCount;
     private int cycle;
     private int subcultureWeek;
     @NotBlank private String technician;

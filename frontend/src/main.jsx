@@ -2206,6 +2206,8 @@ function SalesPage() {
     [customerName, setCustomerName] = useState(""),
     [customerContact, setCustomerContact] = useState(""),
     [lastInvoice, setLastInvoice] = useState(null),
+    [saleSaved, setSaleSaved] = useState(false),
+    [saving, setSaving] = useState(false),
     [error, setError] = useState("");
 
   async function load() {
@@ -2250,30 +2252,51 @@ function SalesPage() {
     0,
   );
 
+  useEffect(() => {
+    if (lastInvoice) document.getElementById("sale-invoice")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [lastInvoice]);
+
   async function completeSale(event) {
     event.preventDefault();
+    if (saving) return;
     setError("");
-    if (!items.length) {
-      setError("Add at least one plant quantity to the sale.");
+    if (!customerName.trim()) {
+      setError("Enter the customer name before completing the sale.");
       return;
     }
+    if (!selectedPlants.length) {
+      setError("Search for a plant and add it to this sale.");
+      return;
+    }
+    const invalidItem = selectedPlants.find((item) => {
+      const quantity = Number(quantities[item.plantCode]);
+      return !Number.isInteger(quantity) || quantity < 1 || quantity > item.sellableQuantity;
+    });
+    if (invalidItem) {
+      setError(`Enter a whole number from 1 to ${invalidItem.sellableQuantity} for ${invalidItem.plantCode}.`);
+      return;
+    }
+    setSaving(true);
     try {
       const { data } = await api.post("/sales", {
-        customerName,
-        customerContact,
+        customerName: customerName.trim(),
+        customerContact: customerContact.trim(),
         items: items.map((item) => ({
           plantCode: item.plantCode,
           quantity: item.quantity,
         })),
       });
       setLastInvoice(data);
+      setSaleSaved(true);
       setCustomerName("");
       setCustomerContact("");
       setQuantities({});
       setSelectedCodes([]);
       await load();
     } catch (requestError) {
-      setError(requestError.response?.data?.message || "Could not complete sale.");
+      setError(requestError.response?.data?.message || "Sale was not saved. Please check the stock and try again.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -2286,7 +2309,7 @@ function SalesPage() {
           Sell up to 80% of available rooted plants and print the customer invoice.
         </p>
       </header>
-      {error && <div className="error no-print">{error}</div>}
+      {error && <div className="error no-print" role="alert">{error}</div>}
       <form className="panel pos-panel no-print" onSubmit={completeSale}>
         <div className="pos-customer">
           <label>Customer name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} required /></label>
@@ -2302,7 +2325,7 @@ function SalesPage() {
               {searchResults.map((item) => (
                 <div key={item.plantCode}>
                   <span><b>{item.plantCode}</b><small>{item.plantName} · {item.sellableQuantity} sellable</small></span>
-                  <button type="button" className="secondary compact" disabled={selectedCodes.includes(item.plantCode) || item.sellableQuantity < 1} onClick={() => { setSelectedCodes([...selectedCodes, item.plantCode]); setQuantities({...quantities, [item.plantCode]: 1}); setSearch(""); }}>Add</button>
+                  <button type="button" className="secondary compact" disabled={saving || selectedCodes.includes(item.plantCode) || item.sellableQuantity < 1} onClick={() => { setSelectedCodes([...selectedCodes, item.plantCode]); setQuantities({...quantities, [item.plantCode]: 1}); setSearch(""); }}>Add</button>
                 </div>
               ))}
               {!searchResults.length && <p>No matching rooted plants.</p>}
@@ -2315,23 +2338,23 @@ function SalesPage() {
             <tbody>
               {selectedPlants.map((item) => {
                 const quantity = Number(quantities[item.plantCode] || 0);
-                return <tr key={item.plantCode}><td><b>{item.plantCode}</b><small className="cell-sub">{item.plantName}</small></td><td>{item.rootedQuantity}</td><td><span className="badge">{item.sellableQuantity}</span></td><td>LKR {item.unitPrice.toFixed(2)}</td><td><input className="pos-quantity" type="number" min="1" max={item.sellableQuantity} value={quantities[item.plantCode] || ""} onChange={(event) => setQuantities({...quantities, [item.plantCode]: event.target.value})} /></td><td>LKR {(quantity * item.unitPrice).toFixed(2)}</td><td><button type="button" className="icon danger" aria-label={`Remove ${item.plantCode}`} onClick={() => { setSelectedCodes(selectedCodes.filter((code) => code !== item.plantCode)); const next = {...quantities}; delete next[item.plantCode]; setQuantities(next); }}><Trash2 size={16}/></button></td></tr>;
+                return <tr key={item.plantCode}><td><b>{item.plantCode}</b><small className="cell-sub">{item.plantName}</small></td><td>{item.rootedQuantity}</td><td><span className="badge">{item.sellableQuantity}</span></td><td>LKR {item.unitPrice.toFixed(2)}</td><td><input className="pos-quantity" type="number" min="1" max={item.sellableQuantity} step="1" required disabled={saving} aria-label={`Sale quantity for ${item.plantCode}`} value={quantities[item.plantCode] || ""} onChange={(event) => setQuantities({...quantities, [item.plantCode]: event.target.value})} /></td><td>LKR {(quantity * item.unitPrice).toFixed(2)}</td><td><button type="button" className="icon danger" disabled={saving} aria-label={`Remove ${item.plantCode}`} onClick={() => { setSelectedCodes(selectedCodes.filter((code) => code !== item.plantCode)); const next = {...quantities}; delete next[item.plantCode]; setQuantities(next); }}><Trash2 size={16}/></button></td></tr>;
               })}
               {!selectedPlants.length && <tr><td colSpan="7" className="empty">Search above and add plants to this sale.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="pos-total"><span>Invoice total</span><strong>LKR {total.toFixed(2)}</strong><button>Complete sale</button></div>
+        <div className="pos-total"><span>Invoice total</span><strong>LKR {total.toFixed(2)}</strong><button disabled={saving || !selectedPlants.length}>{saving ? "Saving sale…" : "Complete sale"}</button></div>
       </form>
       {lastInvoice && (
         <section className="panel invoice" id="sale-invoice">
-          <div className="invoice-head"><div><p className="eyebrow">NATURAL FOLIAGE TC LAB</p><h2>Sales Invoice</h2></div><button className="no-print" onClick={() => window.print()}>Print invoice</button></div>
+          <div className="invoice-head"><div><p className="eyebrow">NATURAL FOLIAGE TC LAB</p><h2>Sales Invoice</h2>{saleSaved && <p className="muted no-print">Sale saved successfully.</p>}</div><button className="no-print" onClick={() => window.print()}>Print invoice</button></div>
           <div className="invoice-meta"><span><small>INVOICE</small><b>{lastInvoice.invoiceNumber}</b></span><span><small>CUSTOMER</small><b>{lastInvoice.customerName}</b></span><span><small>DATE</small><b>{new Date(lastInvoice.soldAt).toLocaleString()}</b></span></div>
           <table><thead><tr><th>Plant</th><th>Quantity</th><th>Unit price</th><th>Total</th></tr></thead><tbody>{lastInvoice.items.map((item) => <tr key={item.id}><td>{item.plantCode} — {item.plantName}</td><td>{item.quantity}</td><td>LKR {item.unitPrice.toFixed(2)}</td><td>LKR {item.lineTotal.toFixed(2)}</td></tr>)}</tbody></table>
           <div className="invoice-grand-total">Total: LKR {lastInvoice.totalAmount.toFixed(2)}</div>
         </section>
       )}
-      <section className="panel table-wrap no-print"><h2>Recent invoices</h2><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Sold by</th><th>Total</th></tr></thead><tbody>{invoices.map((item) => <tr key={item.id}><td><b>{item.invoiceNumber}</b></td><td>{new Date(item.soldAt).toLocaleString()}</td><td>{item.customerName}</td><td>{item.soldBy}</td><td>LKR {item.totalAmount.toFixed(2)}</td></tr>)}{!invoices.length && <tr><td colSpan="5" className="empty">No invoices yet.</td></tr>}</tbody></table></section>
+      <section className="panel table-wrap no-print"><h2>Recent invoices</h2><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Sold by</th><th>Total</th><th></th></tr></thead><tbody>{invoices.map((item) => <tr key={item.id}><td><b>{item.invoiceNumber}</b></td><td>{new Date(item.soldAt).toLocaleString()}</td><td>{item.customerName}</td><td>{item.soldBy}</td><td>LKR {item.totalAmount.toFixed(2)}</td><td><button type="button" className="secondary compact" onClick={() => { setSaleSaved(false); setLastInvoice(item); document.getElementById("sale-invoice")?.scrollIntoView({ behavior: "smooth" }); }}>View</button></td></tr>)}{!invoices.length && <tr><td colSpan="6" className="empty">No invoices yet.</td></tr>}</tbody></table></section>
     </>
   );
 }
